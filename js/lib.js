@@ -220,7 +220,7 @@
   }
 
   L.isGuest = () => !L.me;
-  const GUEST_PATHS = /^\/$|^\/p\/\d+$|^\/login$|^\/sorov$|^\/katalog$|^\/aloqa$/;
+  const GUEST_PATHS = /^\/$|^\/p\/\d+$|^\/login$|^\/sorov$|^\/katalog$|^\/aloqa$|^\/toplam$|^\/ishlar$|^\/usullar$/;
 
   L.priceText = (lo, hi) => lo == null ? '<span class="muted">Narx yo\'q</span>'
     : (lo === hi ? `${L.fmt(lo)} so'm` : `${L.fmt(lo)} – ${L.fmt(hi)} so'm`);
@@ -273,7 +273,7 @@
       if (r.admin && (!L.me || L.me.role !== "admin")) { app.innerHTML = '<div class="card"><p>Bu sahifa faqat administrator uchun.</p></div>'; return; }
       L.navActive(path);
       try { await r.handler(app, ...m.slice(1)); }
-      catch (e) { console.error(e); app.innerHTML = `<div class="flash error">Xato: ${L.esc(e.message || e)}</div><button class="btn" data-act="reload">Qayta yuklash</button>`; }
+      catch (e) { if (!app.isConnected) return; console.error(e); app.innerHTML = `<div class="flash error">Xato: ${L.esc(e.message || e)}</div><button class="btn" data-act="reload">Qayta yuklash</button>`; }
       L.cart.badge(); L.req.badge();
       return;
     }

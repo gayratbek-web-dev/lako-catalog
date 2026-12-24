@@ -27,7 +27,10 @@
     document.getElementById("nav").innerHTML = `
       <a href="#/sorov" data-nav="sorov" class="reqlink" aria-label="So'rovim">${L.icon("list")}<span>So'rovim</span><span class="badge" data-req-count></span></a>
       <a href="#/aloqa" data-nav="aloqa" class="reqlink">${L.icon("phone")}<span>Aloqa</span></a>
+      <a href="#/ishlar" class="reqlink dk">${L.icon("grid")}<span>Ishlarimiz</span></a>
+      <button type="button" class="lang" data-raw aria-label="${window.LAKO_RU.on ? "O'zbek tiliga o'tish" : "Перейти на русский"}">${window.LAKO_RU.on ? "UZ" : "RU"}</button>
       <a href="#/login" class="staff">Menejerlar uchun</a>`;
+    document.querySelector("#nav .lang").onclick = () => window.LAKO_RU.set(!window.LAKO_RU.on);
     document.getElementById("bnav").innerHTML = `
       <a href="#/" data-nav="katalog">${L.icon("home")}Bosh sahifa</a>
       <a href="#/katalog" data-nav="bolim">${L.icon("grid")}Katalog</a>

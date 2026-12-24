@@ -1,6 +1,7 @@
 /* Sotuvchi sahifalari: kirish, katalog, mahsulot, savat, takliflar, profil */
 (function () {
   const L = window.LAKO, $ = L.$, esc = L.esc, fmt = L.fmt;
+  const RU = window.LAKO_RU, T = RU.t;
   const norm = s => String(s || "").toLowerCase().replace(/ё/g, "е");
 
   /* kategoriya ikonkalari: nomidagi kalit so'z bo'yicha (yangi kategoriyaga ham mos keladi) */
@@ -130,7 +131,7 @@
   // tavsifdagi narx / pog'ona haqidagi gaplar mijozga chiqmaydi
   const PRICE_RE = /narx|so.?m\b|сум|цен|pog.?ona|\d[\d\s]{3,}\d/i;
   const guestDesc = d => String(d || "").split(/(?<=[.!?])\s+|\n+/).filter(x => x.trim() && !PRICE_RE.test(x)).join(" ");
-  const itemName = (P, v) => `${P.name}${v && v.name ? " (" + v.name + ")" : ""}${P.artikul && !P.name.includes(P.artikul) ? ", art. " + P.artikul : ""}`;
+  const itemName = (P, v) => `${T(P.name)}${v && v.name ? " (" + T(v.name) + ")" : ""}${P.artikul && !P.name.includes(P.artikul) ? ", art. " + P.artikul : ""}`;
 
   function guestProduct(app, S, P) {
     if (!P || P.status !== "active") { app.innerHTML = `<div class="card"><p>Mahsulot topilmadi.</p><a class="btn" href="#/">Katalog</a></div>`; return; }
@@ -171,7 +172,7 @@
     document.body.classList.add("has-mbar"); L.seen.add(P.id);
     bindCards(S, $("sim")); bindTools(P);
     const qty = () => Math.max(1, parseInt($("gq").value, 10) || 1);
-    const msg = () => drawContacts($("contactBox"), `Assalomu alaykum! ${itemName(P, cur)}, ${qty()} ${P.unit}. Narxini bilmoqchi edim.\n${L.shareUrl(P.id)}`);
+    const msg = () => drawContacts($("contactBox"), `${T("Assalomu alaykum!")} ${itemName(P, cur)}, ${qty()} ${T(P.unit)}. ${T("Narxini bilmoqchi edim.")}\n${L.shareUrl(P.id)}`);
     function render() {
       L.gallery(P, cur, v => { cur = v; render(); });
       if (real.length) {
@@ -198,14 +199,20 @@
   L.route("/sorov", async app => {
     if (L.me) { L.go("/savat"); return; }
     const S = await L.store({ quick: true });
-    const ok = L.req.get().filter(i => S.prodById.has(i.p)); if (ok.length !== L.req.get().length) L.req.set(ok);
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
+    const ok = L.req.get().filter(i => i.set ? i.set.every(x => S.prodById.has(x[0])) : S.prodById.has(i.p)); if (ok.length !== L.req.get().length) L.req.set(ok);
     document.title = "So'rovim — LAKO";
     if (!ok.length) {
       app.innerHTML = `<h1>So'rovim</h1><div class="card"><p>Hali mahsulot tanlanmagan. Yoqqan mahsulotdagi «+» tugmasini bosing, keyin hammasini bitta xabarda yuborasiz.</p><a class="btn primary" href="#/">Katalogni ochish</a></div>`; return;
     }
     const varOf = i => (S.varsByProd.get(i.p) || []).find(v => v.id === i.v);
+    const parts = i => i.set.map(([p, v]) => ({ P: S.prodById.get(p), v: varOf({ p, v }) }));
     app.innerHTML = `<h1>So'rovim</h1><div class="pd">
-      <div class="card">${ok.map((i, n) => { const P = S.prodById.get(i.p), v = varOf(i), img = (v && v.image) || P.image; return `<div class="cline">
+      <div class="card">${ok.map((i, n) => { if (i.set) return `<div class="cline set"><div class="kth">${parts(i).slice(0, 4).map(({ P, v }) => L.thumbImg((v && v.image) || P.image)).join("")}</div>
+        <div><b>O'zingiz yig'gan to'plam</b>${parts(i).map(({ P, v }) => `<div class="small"><a href="${L.link("/p/" + P.id, { v: v ? v.id : "" })}">${esc(P.name)}</a>${v && v.name ? ` · <span>${esc(v.name)}</span>` : ""}</div>`).join("")}
+          <div class="ctrl"><input type="number" inputmode="numeric" min="1" value="${i.qty}" data-i="${n}" aria-label="Soni"> <span>to'plam</span></div></div>
+        <button type="button" class="btn sm danger" data-del="${n}">O'chirish</button></div>`;
+        const P = S.prodById.get(i.p), v = varOf(i), img = (v && v.image) || P.image; return `<div class="cline">
         ${img ? L.thumbImg(img) : '<div class="ph"></div>'}
         <div><a href="${L.link("/p/" + P.id, { v: i.v })}"><b>${esc(P.name)}</b></a>${v && v.name ? ` · ${esc(v.name)}` : ""}
           <div class="ctrl"><input type="number" inputmode="numeric" min="1" value="${i.qty}" data-i="${n}" aria-label="Soni"> ${esc(P.unit)}</div></div>
@@ -214,9 +221,10 @@
         <label class="f" for="rd">Qachongacha kerak?</label><input id="rd" placeholder="Masalan: 20-yanvargacha">
         <label class="f" for="rn">Qo'shimcha izoh</label><textarea id="rn" placeholder="Logotip bormi, kimlar uchun sovg'a…"></textarea>
         <h3>Xabaringiz</h3><pre class="msg" id="rm"></pre><div id="rc"></div></div></div>`;
-    const text = () => ["Assalomu alaykum! Shu mahsulotlar narxini bilmoqchi edim:",
-      ...ok.map((i, n) => { const P = S.prodById.get(i.p); return `${n + 1}. ${itemName(P, varOf(i))} — ${i.qty} ${P.unit}`; }),
-      $("rd").value.trim() ? `Muddat: ${$("rd").value.trim()}` : "", $("rn").value.trim() ? `Izoh: ${$("rn").value.trim()}` : ""].filter(Boolean).join("\n");
+    const text = () => [T("Assalomu alaykum! Shu mahsulotlar narxini bilmoqchi edim:"),
+      ...ok.map((i, n) => { if (i.set) return `${n + 1}. ${T("To'plam")} (${parts(i).map(({ P, v }) => itemName(P, v)).join(" + ")}) — ${i.qty} ${T("to'plam")}`;
+        const P = S.prodById.get(i.p); return `${n + 1}. ${itemName(P, varOf(i))} — ${i.qty} ${T(P.unit)}`; }),
+      $("rd").value.trim() ? `${T("Muddat")}: ${$("rd").value.trim()}` : "", $("rn").value.trim() ? `${T("Izoh")}: ${$("rn").value.trim()}` : ""].filter(Boolean).join("\n");
     const upd = () => { $("rm").textContent = text(); drawContacts($("rc"), text()); };
     app.querySelectorAll("[data-i]").forEach(q => q.oninput = () => { ok[+q.dataset.i].qty = Math.max(1, parseInt(q.value, 10) || 1); L.req.set(ok); upd(); });
     app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { ok.splice(+b.dataset.del, 1); L.req.set(ok); L.render(); });
@@ -230,12 +238,89 @@
     return p ? `<a class="use" href="${L.link("/", { kim: k })}">${L.thumbImg(p.image)}<span><b>${t}</b>${d}</span></a>` : ""; }).join("")}</div>`;
   L.route("/katalog", async app => {
     const S = await L.store({ quick: true }), n = catCounts(S);
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
     document.title = "Kategoriyalar — LAKO"; sideCats(S);
     app.innerHTML = `<form class="searchbar stick" id="kf" role="search"><input type="search" name="q" placeholder="Qidirish: nomi, artikul, rang…" aria-label="Qidirish" autocomplete="off" enterkeyhint="search"></form>
       <h1>Katalog</h1><div class="tiles full"><a class="tile all" href="${L.link("/", { all: 1 })}"><span class="ti">${L.catIcon("Hammasi")}</span><span class="tn">Hammasi</span><span class="tc">${activeList(S).length} ta</span></a>
       ${S.cats.filter(c => n.get(c.id)).map(c => tile(S, c, n.get(c.id))).join("")}</div>
       <section class="shelf"><div class="sh-h"><h2>Kimga sovg'a?</h2></div>${useCards(S)}</section>`;
     $("kf").onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) L.go(L.link("/", { q }).slice(1)); };
+  });
+
+  /* ---------------- to'plam yig'ish: bloknot + ruchka + termos + qo'shimcha + qadoq, bitta so'rov */
+  const SLOTS = [["Bloknot", /bloknot/], ["Ruchka", /ruchka/], ["Termos yoki krujka", /termos/], ["Qo'shimcha", /fleshka|brelok|vizitnitsa|soat/], ["Qadoq", /qadoq/]];
+  const DRAFT = "lako_toplam_v1";
+  L.route("/toplam", async app => {
+    if (L.me) { L.go("/"); return; }
+    const S = await L.store({ quick: true }), act = activeList(S).filter(p => p.image);
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
+    document.title = "To'plam yig'ish — LAKO"; sideCats(S);
+    let st = {}; try { st = JSON.parse(localStorage.getItem(DRAFT) || "{}") || {}; } catch (e) {}
+    const pick = Array.isArray(st.pick) ? st.pick.slice(0, SLOTS.length) : [], P = i => pick[i] && S.prodById.get(pick[i][0]);
+    SLOTS.forEach((x, i) => { if (!P(i) || P(i).status !== "active") pick[i] = null; });
+    const V = i => pick[i] && (S.varsByProd.get(pick[i][0]) || []).find(v => v.id === pick[i][1]);
+    app.innerHTML = `<h1 style="margin-bottom:4px">To'plamingizni yig'ing</h1><p class="muted" style="margin-top:0">Har qatordan yoqqanini tanlang. Keraksiz qatorni o'tkazib yuborishingiz mumkin.</p>
+      <div class="kit" id="kit"></div>
+      ${SLOTS.map(([t, re], i) => { const l = act.filter(p => re.test(norm(catName(S, p)))); return `<section class="shelf slot" data-s="${i}"><div class="sh-h"><h2>${i + 1}. ${t}</h2></div>
+        <div class="sh-row">${l.map(p => `<button type="button" class="pick" data-p="${p.id}" aria-pressed="false">${L.thumbImg(p.image)}<span>${esc(p.name)}</span></button>`).join("")}</div><div class="slv"></div></section>`; }).join("")}
+      <div class="mbar g kitbar"><div class="stp"><button type="button" data-q="-1" aria-label="Kamaytirish">−</button><input id="kq" type="number" inputmode="numeric" min="1" value="${Math.max(1, +st.qty || 50)}" aria-label="Nechta to'plam"><button type="button" data-q="1" aria-label="Ko'paytirish">+</button></div>
+        <button type="button" class="btn" id="kAdd">So'rovga qo'shish</button></div>`;
+    document.body.classList.add("has-mbar");
+    const save = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ pick, qty: +$("kq").value || 50 })); } catch (e) {} };
+    function upd() {
+      const n = pick.filter(Boolean).length;
+      $("kit").innerHTML = SLOTS.map(([t], i) => { const p = P(i), v = V(i); return `<button type="button" class="ks ${p ? "on" : ""}" data-go="${i}">${p ? L.thumbImg((v && v.image) || p.image) : L.icon("plus")}<span>${t}</span></button>`; }).join("");
+      app.querySelectorAll(".slot").forEach((el, i) => {
+        el.querySelectorAll(".pick").forEach(b => { const on = !!pick[i] && +b.dataset.p === pick[i][0]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+        const vs = pick[i] ? (S.varsByProd.get(pick[i][0]) || []).filter(v => v.name) : [];
+        el.querySelector(".slv").innerHTML = vs.length > 1 ? `<div class="swatches">${vs.map(v => `<button type="button" class="sw ${v.color_hex ? "" : "notcolor"} ${v.id === pick[i][1] ? "on" : ""}" data-v="${v.id}">${v.color_hex ? `<span class="dot" style="background:${esc(v.color_hex)}"></span>` : ""}${esc(v.name)}</button>`).join("")}</div>` : "";
+      });
+      $("kAdd").disabled = n < 2; $("kAdd").textContent = n < 2 ? "Kamida 2 ta tanlang" : "So'rovga qo'shish"; save();
+    }
+    app.querySelectorAll(".slot").forEach((el, i) => el.onclick = e => {
+      const b = e.target.closest(".pick"), v = e.target.closest("[data-v]");
+      if (v) pick[i][1] = +v.dataset.v;
+      else if (b) { const id = +b.dataset.p, f = (S.varsByProd.get(id) || [])[0]; pick[i] = pick[i] && pick[i][0] === id ? null : [id, f ? f.id : null]; }
+      else return;
+      upd();
+    });
+    $("kit").onclick = e => { const b = e.target.closest("[data-go]"); if (b) app.querySelector(`.slot[data-s="${b.dataset.go}"]`).scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+    app.querySelectorAll(".kitbar [data-q]").forEach(b => b.onclick = () => { const q = Math.max(1, parseInt($("kq").value, 10) || 1); $("kq").value = +b.dataset.q > 0 ? (Math.floor(q / 10) + 1) * 10 : Math.max(10, (Math.ceil(q / 10) - 1) * 10); save(); });
+    $("kq").oninput = save;
+    $("kAdd").onclick = () => {
+      L.req.set([...L.req.get(), { set: pick.filter(Boolean), qty: Math.max(1, parseInt($("kq").value, 10) || 1) }]);
+      try { localStorage.removeItem(DRAFT); } catch (e) {}
+      L.toast("To'plam so'rovga qo'shildi"); L.go("/sorov");
+    };
+    upd();
+  });
+
+  /* ---------------- ishlarimiz: o'zimizning reelslardan olingan haqiqiy kadrlar (web/ish/) */
+  const WORKS = [[2, "Bloknot, termos, fleshka va brelok bir to'plamda"], [5, "Termosga gravirovka"], [1, "Bloknot va ruchka firma rangida"], [7, "Nimchada rangli logotip"], [3, "Bloknot, ruchka va termosdan to'plam"],
+    [6, "Gravirovka jarayoni"], [4, "Bloknot, ruchka va powerbank to'plami"], [9, "Bloknot muqovasida logotip"], [10, "Termosda metall rangli logotip"], [8, "Tayyor to'plamlar topshirishdan oldin"]];
+  const workImg = ([n, t]) => `<figure class="work"><img src="ish/${n}.webp" alt="${t}" loading="lazy" decoding="async" width="900" height="1125"><figcaption>${t}</figcaption></figure>`;
+  L.route("/ishlar", async app => {
+    document.title = "Ishlarimiz — LAKO";
+    app.innerHTML = `<h1 style="margin-bottom:4px">Ishlarimiz</h1><p class="muted" style="margin-top:0">Mijozlarimiz logotipi bilan tayyorlangan mahsulotlar.</p>
+      <div class="works">${WORKS.map(workImg).join("")}</div>
+      <section class="hero end"><div class="h-tx"><h2>Sizniki ham shunday chiqadi</h2><p>Logotipingizni yuboring, mahsulotda qanday turishini bepul ko'rsatamiz.</p><a class="btn gold" href="#/aloqa">Menejerga yozish</a></div></section>`;
+  });
+
+  /* ---------------- logotip tushirish usullari */
+  const METHODS = [
+    ["tis", "Tisneniye", "Logotip muqovaga press bilan bosiladi va botiq iz qoldiradi. Sipo va rasmiy ko'rinadi.", "Bloknot va papkalarga", /bloknot|papka/],
+    ["gra", "Gravirovka", "Logotip yuzaga o'yib tushiriladi, metallning o'z rangi ochiladi. Bo'yoq ishlatilmaydi.", "Metall ruchka va termoslarga", /ruchka|termos/],
+    ["uv", "UV bosma", "Rangli logotip yuzaga bosiladi va ultrabinafsha nurda qotadi. Ko'p rangli logotiplarga mos.", "Bloknot, plastik buyum va mukofotlarga", /bloknot|fleshka|mukofot/],
+    ["dtf", "DTF bosma", "Rangli logotip plyonkaga chiqarilib, matoga issiq press bilan o'tkaziladi.", "Futbolka, svitshot va nimchalarga", /tekstil/]];
+  L.route("/usullar", async app => {
+    const S = await L.store({ quick: true });
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
+    document.title = "Logotip tushirish usullari — LAKO"; sideCats(S);
+    app.innerHTML = `<h1 style="margin-bottom:4px">Logotip qanday tushiriladi</h1><p class="muted" style="margin-top:0">Mahsulot va logotipingizga qarab, mos usulni menejerimiz maslahat beradi.</p>
+      <div class="meths">${METHODS.map(([k, t, d, m, re]) => `<article class="meth"><div class="dm ${k}">${k === "gra" ? '<img src="ish/10.webp" alt="" loading="lazy">' : "<b>LOGO</b>"}</div><div class="mt"><h2>${t}</h2><p>${d}</p><p class="mq">${m}</p>
+        <div class="row">${S.cats.filter(c => re.test(norm(c.name))).map(c => `<a class="chip" href="${L.link("/", { cat: c.id })}">${esc(c.name)}</a>`).join("")}</div></div></article>`).join("")}</div>
+      <section class="steps"><h2>Logotipni qaysi faylda yuborish kerak?</h2><p style="margin:0 0 8px"><b style="display:inline">AI, CDR, EPS yoki PDF</b> eng yaxshisi: kattalashtirganda sifati buzilmaydi.</p><p style="margin:0">Faqat PNG yoki JPG bo'lsa ham yuboring, yaroqli ekanini tekshirib aytamiz.</p></section>
+      <p><a class="btn primary" href="#/aloqa">Logotipni yuborish</a> <a class="btn" href="#/ishlar">Ishlarimizni ko'rish</a></p>`;
   });
 
   /* ---------------- aloqa */
@@ -248,7 +333,7 @@
         <li>${L.icon("clock")}<span>Dushanba–shanba, 9:00–19:00</span></li>
         <li>${L.icon("pin")}<a href="https://www.google.com/maps/search/?api=1&query=${MAPQ}" target="_blank" rel="noopener">Toshkent, Chilonzor tumani, Shuxrat ko'chasi</a></li></ul></div>
       ${L.me ? "" : `<p class="small" style="text-align:center;margin-top:24px"><a href="#/login">Menejerlar uchun kirish</a></p>`}`;
-    drawContacts($("cb"), "Assalomu alaykum! Logotipli mahsulotlar bo'yicha yozyapman.", "Telegramda yozish");
+    drawContacts($("cb"), T("Assalomu alaykum! Logotipli mahsulotlar bo'yicha yozyapman."), "Telegramda yozish");
   });
 
   /* ---------------- kirish */
@@ -294,13 +379,14 @@
   /* ---------------- katalog */
   L.route("/", async app => {
     const S = await L.store({ quick: true }), guest = !!S.guest, qp = L.query();
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
     const cat = qp.cat && S.catById.has(+qp.cat) ? +qp.cat : null;
     let q = qp.q || "", sort = qp.sort || ""; if (guest && sort !== "nom") sort = "";
     const kim = USES.some(u => u[0] === qp.kim) && !cat ? qp.kim : ""; let rang = COLORS.some(c => c[0] === qp.rang) ? qp.rang : "";
     const active = activeList(S), counts = catCounts(S), C = cat && S.catById.get(cat);
     const isHome = () => !q && !cat && !sort && !qp.all && !kim && !rang;
-    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material,
-      ...(S.varsByProd.get(p.id) || []).map(v => v.name)].join(" "))]));
+    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material, RU.tr(p.name), RU.tr(catName(S, p)),
+      ...(S.varsByProd.get(p.id) || []).map(v => v.name + " " + RU.tr(v.name))].join(" "))]));
     const upd = active.reduce((m, p) => p.updated_at > m ? p.updated_at : m, "");
     if (C) document.title = `${C.name} — LAKO`;
     sideCats(S, cat, !!qp.all && !cat);
@@ -343,10 +429,12 @@
         <div class="sh-h"><h2>Kategoriyalar</h2><a href="#/katalog">Hammasi →</a></div>
         <div class="tiles mini">${cats.map(c => tile(S, c, counts.get(c.id))).join("")}</div>
         ${shelf(S, "Yaqinda ko'rganlaringiz", seen, "")}
+        ${guest ? `<nav class="feats" aria-label="Foydali bo'limlar"><a href="#/toplam">${L.catIcon("Sovg'a")}<span><b>To'plam yig'ish</b>Bloknot, ruchka, termosni o'zingiz tanlang</span></a><a href="#/usullar">${L.icon("logo")}<span><b>Logotip usullari</b>Tisneniye, gravirovka, UV va DTF</span></a></nav>` : ""}
         ${guest ? `<section class="shelf"><div class="sh-h"><h2>Kimga sovg'a?</h2></div>${useCards(S)}</section>` : ""}
         ${shelf(S, "Tayyor to'plamlar", sets.filter(p => p.image).slice(0, 10), setCat ? L.link("/", { cat: setCat }) : "")}
         ${guest ? `<section class="steps"><h2>Buyurtma 4 qadamda</h2><ol><li><b>Tanlaysiz</b>Mahsulotlarni so'rovga yig'ib, logotipingiz bilan yuborasiz.</li><li><b>Maketni ko'rasiz</b>Logotipingiz mahsulotda qanday turishini bepul ko'rsatamiz.</li>
           <li><b>Tayyorlaymiz</b>O'rtacha 2–3 kun.</li><li><b>Yetkazamiz</b>Tayyor buyurtma ofisingizga boradi.</li></ol></section>` : ""}
+        ${guest ? `<section class="shelf"><div class="sh-h"><h2>Ishlarimizdan</h2><a href="#/ishlar">Hammasi →</a></div><div class="sh-row wr">${WORKS.slice(0, 6).map(workImg).join("")}</div></section>` : ""}
         ${shelf(S, "Mukofot va statuetkalar", awards, awards[0] ? L.link("/", { cat: awards[0].category_id }) : "")}
         ${shelf(S, "Yangi mahsulotlar", fresh, "")}
         ${guest ? `<section class="hero end"><div class="h-tx"><h2>Nima tanlashni bilmayapsizmi?</h2><p>Kimga, nechta va qachongacha kerakligini yozing, mos variantlarni yuboramiz.</p><a class="btn gold" href="#/aloqa">Menejerga yozish</a></div></section>`
@@ -413,6 +501,7 @@
   /* ---------------- mahsulot */
   L.route("/p/(\\d+)", async (app, id) => {
     const S = await L.store({ quick: !L.me }); // menejerga narx doim bazadan yangi keladi
+    if (!app.isConnected) return;
     const P = S.full(+id);
     sideCats(S, P && P.category_id);
     if (S.guest) { guestProduct(app, S, P); return; }
@@ -552,6 +641,7 @@
   /* ---------------- savat */
   L.route("/savat", async app => {
     const S = await L.store();
+    if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
     const isAdmin = L.me.role === "admin";
     const maxD = parseFloat(S.settings.max_discount_pct || "10") || 0;
     app.innerHTML = `
