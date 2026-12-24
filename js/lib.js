@@ -113,6 +113,13 @@
     },
   };
 
+  /* ---------- yaqinda ko'rilgan mahsulotlar (shu qurilmada) */
+  const SEEN = "lako_korildi_v1";
+  L.seen = {
+    get() { try { return JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch (e) { return []; } },
+    add(id) { try { localStorage.setItem(SEEN, JSON.stringify([id, ...L.seen.get().filter(x => x !== id)].slice(0, 12))); } catch (e) {} },
+  };
+
   /* ---------- ma'lumotlar (bir marta yuklab, xotirada saqlanadi) */
   async function fetchAll(table, select = "*", order = "id") {
     const out = [];
@@ -213,7 +220,7 @@
   }
 
   L.isGuest = () => !L.me;
-  const GUEST_PATHS = /^\/$|^\/p\/\d+$|^\/login$|^\/sorov$/;
+  const GUEST_PATHS = /^\/$|^\/p\/\d+$|^\/login$|^\/sorov$|^\/katalog$|^\/aloqa$/;
 
   L.priceText = (lo, hi) => lo == null ? '<span class="muted">Narx yo\'q</span>'
     : (lo === hi ? `${L.fmt(lo)} so'm` : `${L.fmt(lo)} – ${L.fmt(hi)} so'm`);
@@ -247,7 +254,7 @@
     L.restoring = y > 0; busy = true;
     // har sahifa o'z idishiga chiziladi: sekin yuklangan eski sahifa yangisining ustiga yozilmaydi
     const host = document.createElement("div");
-    host.innerHTML = '<p class="muted" style="text-align:center;margin-top:60px">Yuklanmoqda…</p>';
+    host.innerHTML = `<div class="grid sk" role="status" aria-label="Yuklanmoqda">${"<i></i>".repeat(8)}</div>`;
     L.$("app").replaceChildren(host);
     try { await draw(host); } finally { if (my === turn) { window.scrollTo(0, y); L.restoring = false; busy = false; } }
   };
@@ -274,7 +281,8 @@
   };
   L.navActive = path => {
     const sect = path.startsWith("/admin") ? "admin" : path.startsWith("/savat") ? "savat"
-      : path.startsWith("/taklif") ? "taklif" : path.startsWith("/profil") ? "profil" : path.startsWith("/sorov") ? "sorov" : "katalog";
-    document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === sect));
+      : path.startsWith("/taklif") ? "taklif" : path.startsWith("/profil") ? "profil" : path.startsWith("/sorov") ? "sorov" : path === "/aloqa" ? "aloqa" : path === "/login" ? "login"
+      : !L.me && (path !== "/" || Object.keys(L.query()).length) ? "bolim" : "katalog";
+    document.querySelectorAll("[data-nav]").forEach(a => { const on = a.dataset.nav === sect; a.classList.toggle("on", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   };
 })();

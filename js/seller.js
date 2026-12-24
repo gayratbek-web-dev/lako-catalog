@@ -43,18 +43,30 @@
   const catCounts = S => {
     const m = new Map(); activeList(S).forEach(p => m.set(p.category_id, (m.get(p.category_id) || 0) + 1)); return m;
   };
-  function card(S, p) {
+  /* rang guruhlari: «To'q ko'k», «Havorang» ham «Ko'k» ga kiradi */
+  const COLORS = [["qora", "Qora", "#1d1d1f", /qora/], ["oq", "Oq", "#ffffff", /^oq|sutrang/], ["kulrang", "Kulrang", "#9a9aa0", /kulrang|kumush/],
+    ["jigar", "Jigarrang", "#7b4a2a", /jigar|qahva|bambuk/], ["qizil", "Qizil", "#c62828", /qizil|bordo/], ["sariq", "Sariq va oltin", "#e0b020", /sariq|tilla|oltin/],
+    ["yashil", "Yashil", "#1f5a3a", /yashil|xaki/], ["kok", "Ko'k", "#1f4fa3", /^ko.?k|to.?q ko.?k|havorang/], ["pushti", "Pushti va binafsha", "#c77bb0", /pushti|binafsha/]];
+  const colorVar = (S, p, k) => { const c = COLORS.find(q => q[0] === k); return c && (S.varsByProd.get(p.id) || []).find(v => v.color_hex && c[3].test(norm(v.name))); };
+  /* kimga sovg'a: mos kategoriyalar bo'yicha */
+  const USES = [["hamkor", "Hamkorlarga", "Tayyor to'plam va soatlar", /sovg|soat/, 422], ["xodim", "Xodimlarga", "Bloknot, ruchka, termos, kiyim", /bloknot|ruchka|termos|tekstil/, 0],
+    ["tadbir", "Tadbir va forumga", "Beyjik, papka, bayroq, sumka", /beyjik|papka|bayroq|sumka|qadoq/, 0], ["mukofot", "Taqdirlashga", "Statuetka, medal, nagrada", /mukofot|znachok/, 131]];
+  const inUse = (S, p, k) => { const u = USES.find(q => q[0] === k); return !!u && u[3].test(norm(catName(S, p))); };
+  const inReq = pid => L.req.get().some(i => i.p === pid);
+  const addBtn = (pid, on = inReq(pid)) => `<button type="button" class="addreq ${on ? "done" : ""}" data-req="${pid}" aria-pressed="${on}" aria-label="${on ? "So'rovdan olib tashlash" : "So'rovga qo'shish"}">${L.icon(on ? "check" : "plus")}</button>`;
+  function card(S, p, rang) {
     const vs = (S.varsByProd.get(p.id) || []).filter(v => v.name), colored = vs.filter(v => v.color_hex), [lo, hi] = S.priceRange(p.id);
-    return `<article class="pcard" data-p="${p.id}">
-      <div class="ph">${p.image ? L.thumbImg(p.image) : `<span class="noimg">Rasm yo'q</span>`}</div>
+    const rv = rang && colorVar(S, p, rang), img = (rv && rv.image) || p.image;
+    return `<article class="pcard" data-p="${p.id}"${rv ? ` data-v="${rv.id}"` : ""}>
+      <div class="ph">${img ? L.thumbImg(img) : `<span class="noimg">Rasm yo'q</span>`}</div>
       <div class="bd">
-        <a class="nm" href="#/p/${p.id}">${esc(p.name)}</a>
+        <a class="nm" href="${L.link("/p/" + p.id, { v: rv ? rv.id : "" })}">${esc(p.name)}</a>
         <div class="muted small">${esc(catName(S, p))}${p.size ? " · " + esc(p.size) : ""}</div>
         ${colored.length ? `<div class="dots">${colored.slice(0, 6).map(v => v.image
-          ? `<button type="button" class="dotb" data-v="${v.id}" title="${esc(v.name)}" aria-label="${esc(v.name)}"><span class="dot" style="background:${esc(v.color_hex)}"></span></button>`
+          ? `<button type="button" class="dotb ${rv === v ? "on" : ""}" data-v="${v.id}" title="${esc(v.name)}" aria-label="${esc(v.name)}"><span class="dot" style="background:${esc(v.color_hex)}"></span></button>`
           : `<span class="dotb" title="${esc(v.name)}"><span class="dot" style="background:${esc(v.color_hex)}"></span></span>`).join("")}${colored.length > 6 ? `<span class="more">+${colored.length - 6}</span>` : ""}</div>`
         : vs.length > 1 ? `<div class="muted small">${vs.length} xil variant</div>` : ""}
-        ${S.guest ? `<button type="button" class="btn sm addreq" data-req="${p.id}">So'rovga qo'shish</button>` : `<div class="pr num">${L.priceText(lo, hi)}</div>`}
+        ${S.guest ? `<div class="cf"><span class="mq">${minQty(S, p)} donadan</span>${addBtn(p.id)}</div>` : `<div class="pr num">${L.priceText(lo, hi)}</div>`}
         ${!S.guest && p.needs_review ? `<span class="pill warn">narx tekshirilmoqda</span>` : ""}
       </div></article>`;
   }
@@ -70,9 +82,11 @@
         c.querySelector("a.nm").href = L.link("/p/" + pid, { v: v.id });
         c.dataset.v = v.id;
       } else if (r) {
-        const vs = S.varsByProd.get(pid) || [];
-        L.req.add({ p: pid, v: +c.dataset.v || (vs[0] ? vs[0].id : null), qty: minQty(S, S.prodById.get(pid)) });
-        r.textContent = "Qo'shildi ✓"; r.classList.add("done"); L.toast("So'rov ro'yxatiga qo'shildi");
+        const vs = S.varsByProd.get(pid) || [], was = inReq(pid);
+        if (was) L.req.set(L.req.get().filter(i => i.p !== pid));
+        else L.req.add({ p: pid, v: +c.dataset.v || (vs[0] ? vs[0].id : null), qty: minQty(S, S.prodById.get(pid)) });
+        document.querySelectorAll(`[data-req="${pid}"]`).forEach(b => { const f = b === r; b.outerHTML = addBtn(pid, !was); if (f) c.querySelector("[data-req]").focus({ preventScroll: true }); });
+        L.toast(was ? "So'rovdan olib tashlandi" : "So'rovga qo'shildi");
       }
     };
   }
@@ -99,17 +113,17 @@
   }
 
   /* ---------------- mehmon (mijoz) ko'rinishi: narxsiz, so'rov ro'yxati va bog'lanish tugmalari bilan */
-  function contactButtons(text) {
+  function contactButtons(text, tg = "Telegramda yuborish") {
     const C = window.LAKO_CONFIG;
     return `<div class="contact">
-      ${C.TELEGRAM ? `<a class="btn primary" href="https://t.me/${esc(C.TELEGRAM)}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegramda yuborish</a>` : ""}
+      ${C.TELEGRAM ? `<a class="btn primary" href="https://t.me/${esc(C.TELEGRAM)}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${tg}</a>` : ""}
       ${C.INSTAGRAM ? `<a class="btn ${C.TELEGRAM ? "" : "gold"}" data-ig href="https://ig.me/m/${esc(C.INSTAGRAM)}" target="_blank" rel="noopener">Instagram Direct</a>
       <p class="muted small" style="margin:0">Instagramda matn o'zi yozilmaydi: biz uni nusxalab beramiz, siz chatga joylaysiz.</p>` : ""}
       ${C.PHONE ? `<a class="btn" href="tel:${esc(C.PHONE)}">Qo'ng'iroq: ${esc(C.PHONE_TEXT || C.PHONE)}</a>` : ""}
     </div>`;
   }
-  function drawContacts(box, text) {
-    box.innerHTML = contactButtons(text);
+  function drawContacts(box, text, tg) {
+    box.innerHTML = contactButtons(text, tg);
     const ig = box.querySelector("[data-ig]");
     if (ig) ig.onclick = () => { L.copy(text, "Matn nusxalandi. Uni chatga joylang."); };
   }
@@ -151,7 +165,10 @@
             <li><b>Bepul maket</b>: tayyor logotipingizni mahsulotda ko'rsatamiz</li>
           </ul>
         </div>
-      </div><div id="sim">${similar(S, P)}</div>`;
+      </div><div id="sim">${similar(S, P)}</div>
+      <div class="mbar g"><div class="stp"><button type="button" data-q="-1" aria-label="Kamaytirish">−</button><input id="mq" type="number" inputmode="numeric" min="1" value="${min}" aria-label="Soni"><button type="button" data-q="1" aria-label="Ko'paytirish">+</button></div>
+        <button type="button" class="btn" id="mAdd">So'rovga qo'shish</button></div>`;
+    document.body.classList.add("has-mbar"); L.seen.add(P.id);
     bindCards(S, $("sim")); bindTools(P);
     const qty = () => Math.max(1, parseInt($("gq").value, 10) || 1);
     const msg = () => drawContacts($("contactBox"), `Assalomu alaykum! ${itemName(P, cur)}, ${qty()} ${P.unit}. Narxini bilmoqchi edim.\n${L.shareUrl(P.id)}`);
@@ -167,8 +184,13 @@
       }
       msg();
     }
-    $("gq").oninput = msg;
-    $("addReq").onclick = () => { L.req.add({ p: P.id, v: cur ? cur.id : null, qty: qty() }); L.toast("So'rov ro'yxatiga qo'shildi"); };
+    const setQ = n => { $("gq").value = $("mq").value = n; msg(); };
+    $("gq").oninput = () => { $("mq").value = $("gq").value; msg(); };
+    $("mq").oninput = () => { $("gq").value = $("mq").value; msg(); };
+    const step = min >= 50 ? 50 : 10;
+    app.querySelectorAll(".mbar [data-q]").forEach(b => b.onclick = () => setQ(+b.dataset.q > 0 ? (Math.floor(qty() / step) + 1) * step : Math.max(min, (Math.ceil(qty() / step) - 1) * step)));
+    $("mAdd").onclick = () => { if ($("mAdd").dataset.ok) { L.go("/sorov"); return; } $("addReq").click(); $("mAdd").dataset.ok = 1; $("mAdd").textContent = "So'rovni ochish →"; };
+    $("addReq").onclick = () => { L.req.add({ p: P.id, v: cur ? cur.id : null, qty: qty() }); L.toast("So'rovga qo'shildi"); };
     render();
   }
 
@@ -179,7 +201,7 @@
     const ok = L.req.get().filter(i => S.prodById.has(i.p)); if (ok.length !== L.req.get().length) L.req.set(ok);
     document.title = "So'rovim — LAKO";
     if (!ok.length) {
-      app.innerHTML = `<h1>So'rovim</h1><div class="card"><p>Hali mahsulot tanlanmagan. Yoqqanlarini «So'rovga qo'shish» tugmasi bilan yig'ing, keyin hammasini bitta xabarda yuborasiz.</p><a class="btn primary" href="#/">Katalogni ochish</a></div>`; return;
+      app.innerHTML = `<h1>So'rovim</h1><div class="card"><p>Hali mahsulot tanlanmagan. Yoqqan mahsulotdagi «+» tugmasini bosing, keyin hammasini bitta xabarda yuborasiz.</p><a class="btn primary" href="#/">Katalogni ochish</a></div>`; return;
     }
     const varOf = i => (S.varsByProd.get(i.p) || []).find(v => v.id === i.v);
     app.innerHTML = `<h1>So'rovim</h1><div class="pd">
@@ -199,6 +221,34 @@
     app.querySelectorAll("[data-i]").forEach(q => q.oninput = () => { ok[+q.dataset.i].qty = Math.max(1, parseInt(q.value, 10) || 1); L.req.set(ok); upd(); });
     app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { ok.splice(+b.dataset.del, 1); L.req.set(ok); L.render(); });
     $("rd").oninput = $("rn").oninput = upd; upd();
+  });
+
+  /* ---------------- kategoriyalar sahifasi */
+  const tile = (S, c, n) => { const p = activeList(S).find(q => q.category_id === c.id && q.image); return `<a class="tile" href="${L.link("/", { cat: c.id })}">
+    <span class="ti">${p ? L.thumbImg(p.image) : L.catIcon(c.name)}</span><span class="tn">${esc(c.name)}</span><span class="tc">${n} ta</span></a>`; };
+  const useCards = S => `<div class="uses">${USES.map(([k, t, d, re, id]) => { const l = activeList(S), p = l.find(q => q.id === id && q.image) || l.find(q => q.image && re.test(norm(catName(S, q))));
+    return p ? `<a class="use" href="${L.link("/", { kim: k })}">${L.thumbImg(p.image)}<span><b>${t}</b>${d}</span></a>` : ""; }).join("")}</div>`;
+  L.route("/katalog", async app => {
+    const S = await L.store({ quick: true }), n = catCounts(S);
+    document.title = "Kategoriyalar — LAKO"; sideCats(S);
+    app.innerHTML = `<form class="searchbar stick" id="kf" role="search"><input type="search" name="q" placeholder="Qidirish: nomi, artikul, rang…" aria-label="Qidirish" autocomplete="off" enterkeyhint="search"></form>
+      <h1>Katalog</h1><div class="tiles full"><a class="tile all" href="${L.link("/", { all: 1 })}"><span class="ti">${L.catIcon("Hammasi")}</span><span class="tn">Hammasi</span><span class="tc">${activeList(S).length} ta</span></a>
+      ${S.cats.filter(c => n.get(c.id)).map(c => tile(S, c, n.get(c.id))).join("")}</div>
+      <section class="shelf"><div class="sh-h"><h2>Kimga sovg'a?</h2></div>${useCards(S)}</section>`;
+    $("kf").onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) L.go(L.link("/", { q }).slice(1)); };
+  });
+
+  /* ---------------- aloqa */
+  const MAPQ = encodeURIComponent("LAKO biznes sovg'alar Shuxrat ko'chasi Chilonzor Toshkent");
+  L.route("/aloqa", async app => {
+    const C = window.LAKO_CONFIG; document.title = "Aloqa — LAKO";
+    app.innerHTML = `<h1>Aloqa</h1><div class="pd">
+      <div class="card ask-card"><h3 style="margin-top:0">Narx va bepul maket so'rang</h3><p class="muted" style="margin-top:0">Mahsulot, soni va muddatni yozing. Tayyor logotipingiz bo'lsa, faylini ham yuboring.</p><div id="cb"></div></div>
+      <ul class="card info"><li>${L.icon("phone")}<a href="tel:${esc(C.PHONE)}">${esc(C.PHONE_TEXT || C.PHONE)}</a></li>
+        <li>${L.icon("clock")}<span>Dushanba–shanba, 9:00–19:00</span></li>
+        <li>${L.icon("pin")}<a href="https://www.google.com/maps/search/?api=1&query=${MAPQ}" target="_blank" rel="noopener">Toshkent, Chilonzor tumani, Shuxrat ko'chasi</a></li></ul></div>
+      ${L.me ? "" : `<p class="small" style="text-align:center;margin-top:24px"><a href="#/login">Menejerlar uchun kirish</a></p>`}`;
+    drawContacts($("cb"), "Assalomu alaykum! Logotipli mahsulotlar bo'yicha yozyapman.", "Telegramda yozish");
   });
 
   /* ---------------- kirish */
@@ -246,8 +296,9 @@
     const S = await L.store({ quick: true }), guest = !!S.guest, qp = L.query();
     const cat = qp.cat && S.catById.has(+qp.cat) ? +qp.cat : null;
     let q = qp.q || "", sort = qp.sort || ""; if (guest && sort !== "nom") sort = "";
+    const kim = USES.some(u => u[0] === qp.kim) && !cat ? qp.kim : ""; let rang = COLORS.some(c => c[0] === qp.rang) ? qp.rang : "";
     const active = activeList(S), counts = catCounts(S), C = cat && S.catById.get(cat);
-    const isHome = () => !q && !cat && !sort && !qp.all;
+    const isHome = () => !q && !cat && !sort && !qp.all && !kim && !rang;
     if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material,
       ...(S.varsByProd.get(p.id) || []).map(v => v.name)].join(" "))]));
     const upd = active.reduce((m, p) => p.updated_at > m ? p.updated_at : m, "");
@@ -256,7 +307,7 @@
 
     const catLink = c => L.link("/", { cat: c.id });
     const cats = S.cats.filter(c => counts.get(c.id));
-    app.innerHTML = `
+    app.innerHTML = `<div class="stick">
       <form class="searchbar ${isHome() ? "home" : ""}" id="sf">
         <button type="button" class="burger" id="catbtn" aria-label="Kategoriyalar" aria-controls="catdrawer" aria-expanded="false"><span></span><span></span><span></span></button>
         <input type="search" name="q" value="${esc(q)}" placeholder="Qidirish: nomi, artikul, rang…" aria-label="Qidirish" autocomplete="off">
@@ -267,6 +318,7 @@
           <option value="nom" ${sort === "nom" ? "selected" : ""}>Nomi bo'yicha</option>
         </select>
       </form>
+      <nav class="chips" id="chips" aria-label="Kategoriyalar"><a class="chip ${qp.all && !cat ? "on" : ""}" href="${L.link("/", { all: 1 })}">Hammasi</a>${cats.map(c => `<a class="chip ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${esc(c.name)}</a>`).join("")}</nav></div>
       <div class="drawer" id="catdrawer" aria-hidden="true">
         <div class="dr-bg" data-close></div>
         <nav class="dr-panel" aria-label="Kategoriyalar">
@@ -275,45 +327,61 @@
           ${cats.map(c => `<a class="scat ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${L.catIcon(c.name)}<span class="nm">${esc(c.name)}</span><span class="n">${counts.get(c.id)}</span></a>`).join("")}
         </nav>
       </div>
-      <nav class="chips" id="chips" aria-label="Kategoriyalar"><a class="chip ${!cat ? "on" : ""}" href="#/">Bosh sahifa</a>${cats.map(c => `<a class="chip ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${esc(c.name)}</a>`).join("")}</nav>
       <div id="body"></div>`;
 
     function home() {
       const sets = active.filter(p => /sovg/.test(norm(catName(S, p))));
       const setCat = sets[0] && sets[0].category_id;
       const fresh = [...active].filter(p => p.image).sort((a, b) => b.id - a.id).slice(0, 10);
-      return `${guest ? `<section class="hero"><h1>Logotipingiz bilan biznes sovg'alar</h1>
-          <p>Mahsulotlarni tanlang va so'rov yuboring. Menejerimiz narx va bepul maket bilan javob beradi.</p>
-          <a class="btn gold" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a></section>` : ""}
-        <div class="tiles">${cats.map(c => { const p = active.find(q => q.category_id === c.id && q.image); return `<a class="tile" href="${catLink(c)}">
-          <span class="ti">${p ? L.thumbImg(p.image) : L.catIcon(c.name)}</span><span class="tn">${esc(c.name)}</span><span class="tc">${counts.get(c.id)} ta</span></a>`; }).join("")}</div>
+      const seen = L.seen.get().map(id => S.prodById.get(id)).filter(p => p && p.status === "active").slice(0, 10);
+      const heroP = sets.find(p => p.id === 44 && p.image) || sets.find(p => p.image), nagrada = active.filter(p => p.image && /mukofot/.test(norm(catName(S, p))));
+      const gold = [131, 130, 141, 115].map(id => nagrada.find(p => p.id === id)).filter(Boolean), awards = [...gold, ...nagrada.filter(p => !gold.includes(p))].slice(0, 10);
+      return `${guest ? `<section class="hero">${heroP ? `<div class="h-img"><img src="${L.img(heroP.image)}" alt="" fetchpriority="high" style="background-image:url('${L.thumb(heroP.image)}')"></div>` : ""}
+          <div class="h-tx"><h1>Logotipingiz bilan biznes sovg'alar</h1>
+          <p>Mahsulotni tanlang, so'rov yuboring. Narx va bepul maketni menejerimiz yuboradi.</p>
+          <div class="row"><a class="btn gold" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a>${heroP ? `<a class="btn ghost" href="${L.link("/", { cat: heroP.category_id })}">Tayyor to'plamlar</a>` : ""}</div></div></section>` : ""}
+        <div class="sh-h"><h2>Kategoriyalar</h2><a href="#/katalog">Hammasi →</a></div>
+        <div class="tiles mini">${cats.map(c => tile(S, c, counts.get(c.id))).join("")}</div>
+        ${shelf(S, "Yaqinda ko'rganlaringiz", seen, "")}
+        ${guest ? `<section class="shelf"><div class="sh-h"><h2>Kimga sovg'a?</h2></div>${useCards(S)}</section>` : ""}
         ${shelf(S, "Tayyor to'plamlar", sets.filter(p => p.image).slice(0, 10), setCat ? L.link("/", { cat: setCat }) : "")}
+        ${guest ? `<section class="steps"><h2>Buyurtma 4 qadamda</h2><ol><li><b>Tanlaysiz</b>Mahsulotlarni so'rovga yig'ib, logotipingiz bilan yuborasiz.</li><li><b>Maketni ko'rasiz</b>Logotipingiz mahsulotda qanday turishini bepul ko'rsatamiz.</li>
+          <li><b>Tayyorlaymiz</b>O'rtacha 2–3 kun.</li><li><b>Yetkazamiz</b>Tayyor buyurtma ofisingizga boradi.</li></ol></section>` : ""}
+        ${shelf(S, "Mukofot va statuetkalar", awards, awards[0] ? L.link("/", { cat: awards[0].category_id }) : "")}
         ${shelf(S, "Yangi mahsulotlar", fresh, "")}
-        ${guest ? "" : `<p><a class="btn" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a></p>`}`;
+        ${guest ? `<section class="hero end"><div class="h-tx"><h2>Nima tanlashni bilmayapsizmi?</h2><p>Kimga, nechta va qachongacha kerakligini yozing, mos variantlarni yuboramiz.</p><a class="btn gold" href="#/aloqa">Menejerga yozish</a></div></section>`
+          : `<p><a class="btn" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a></p>`}`;
     }
     let run = 0;
     function draw() {
       const body = $("body"), my = ++run;
       if (isHome()) { body.innerHTML = home(); return; }
       const hit = L.matcher(q);
-      const items = active.filter(p => (!cat || p.category_id === cat) && hit(S.hay.get(p.id)));
+      const base = active.filter(p => (!cat || p.category_id === cat) && (!kim || inUse(S, p, kim)) && hit(S.hay.get(p.id)));
+      const cols = COLORS.filter(c => c[0] === rang || base.some(p => colorVar(S, p, c[0]))), items = rang ? base.filter(p => colorVar(S, p, rang)) : base;
       const lo = p => S.priceRange(p.id)[0] ?? 1e12, hi = p => S.priceRange(p.id)[1] || 0;
       if (sort === "arzon") items.sort((a, b) => lo(a) - lo(b));
       else if (sort === "qimmat") items.sort((a, b) => hi(b) - hi(a));
       else if (sort === "nom") items.sort((a, b) => a.name.localeCompare(b.name));
-      body.innerHTML = `${C ? `<h1 style="margin-bottom:4px">${esc(C.name)}</h1>` : ""}
+      body.innerHTML = `${C || kim ? `<h1 style="margin-bottom:4px">${C ? esc(C.name) : USES.find(u => u[0] === kim)[1]}</h1>` : ""}
         <p class="muted small" style="margin:0 0 10px" role="status">${items.length} ta mahsulot${!guest && upd ? " · narxlar yangilangan: " + L.day(upd) : ""}</p>
+        ${cols.length > 1 || rang ? `<div class="cols" role="group" aria-label="Rang bo'yicha">${cols.map(c => `<button type="button" class="col ${c[0] === rang ? "on" : ""}" data-rang="${c[0]}" aria-pressed="${c[0] === rang}"><span class="dot" style="background:${c[2]}"></span>${c[1]}</button>`).join("")}</div>` : ""}
         ${!items.length ? `<div class="card" style="text-align:center"><p>Hech narsa topilmadi.</p>${cat && q ? `<a class="btn" href="${L.link("/", { q })}">Butun katalogdan qidirish</a>` : `<a class="btn" href="${L.link("/", { all: 1 })}">Barcha mahsulotlar</a>`}</div>` : ""}
         <div class="grid" id="grid"></div>`;
       // ko'p kartani bosqichma-bosqich chizamiz; orqaga qaytganda birdan, joyi to'g'ri chiqishi uchun
       const grid = $("grid"), step = L.restoring ? 1e9 : 60; let i = 0;
       const chunk = () => {
         if (my !== run || !grid.isConnected) return;
-        grid.insertAdjacentHTML("beforeend", items.slice(i, i + step).map(p => card(S, p)).join("")); i += step;
+        grid.insertAdjacentHTML("beforeend", items.slice(i, i + step).map(p => card(S, p, rang)).join("")); i += step;
         if (i < items.length) requestAnimationFrame(chunk);
       };
       chunk();
+      body.querySelectorAll("[data-rang]").forEach(b => b.onclick = () => {
+        const x = b.parentNode.scrollLeft; rang = rang === b.dataset.rang ? "" : b.dataset.rang; save(); draw();
+        const row = body.querySelector(".cols"); if (row) row.scrollLeft = x;
+      });
     }
+    const save = () => history.replaceState(history.state, "", L.link("/", { cat: cat || "", kim, q, sort, rang, all: qp.all || (rang && !cat && !kim && !q ? 1 : "") }));
     draw(); bindCards(S, $("body"));
     const on = $("chips").querySelector(".on"); if (on && cat) $("chips").scrollLeft = on.offsetLeft - 60;
 
@@ -333,7 +401,7 @@
     const apply = () => {
       const nq = f.q.value.trim(); if (nq === q && f.sort.value === sort) return;
       q = nq; sort = f.sort.value;
-      history.replaceState(history.state, "", L.link("/", { cat: cat || "", q, sort, all: qp.all || "" }));
+      save(); L.navActive("/"); f.classList.toggle("home", isHome());
       draw(); window.scrollTo(0, 0);
     };
     let h;
@@ -388,7 +456,7 @@
         </div>
       </div><div id="sim">${similar(S, P)}</div>
       <div class="mbar"><div class="t"><b id="mTot">—</b><span id="mSub"></span></div><button class="btn" id="mAdd">Savatga</button></div>`;
-    document.body.classList.add("has-mbar");
+    document.body.classList.add("has-mbar"); L.seen.add(P.id);
 
     const real = P.variants.filter(v => v.name);
     let cur = P.variants.find(v => v.id === +L.query().v) || P.variants[0] || null;
