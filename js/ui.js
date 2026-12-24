@@ -146,6 +146,7 @@
     const c = $("ltC"), x = c.getContext("2d"), st = { x: 500, y: 500, mode: "asl" };
     let base = null, file = null, logo = null, paint = null;
     try { base = await loadImg(L.img(src) + "?c=1", true); } catch (e) { $("ltHint").textContent = "Mahsulot rasmi ochilmadi. Internetni tekshirib, qayta oching."; return; }
+    if (!c.isConnected) return; // rasm yuklanguncha oyna yopilgan
     function draw() {
       const k = Math.min(1000 / base.width, 1000 / base.height), w = base.width * k, h = base.height * k;
       x.clearRect(0, 0, 1000, 1000); x.drawImage(base, (1000 - w) / 2, (1000 - h) / 2, w, h);
@@ -190,5 +191,6 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = f.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }, "image/jpeg", .92);
+    if ($("ltF").files[0]) $("ltF").onchange({ target: $("ltF") }); // logotip mahsulot rasmi yuklanishidan oldin tanlangan
   };
 })();
