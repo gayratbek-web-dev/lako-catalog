@@ -385,7 +385,7 @@
     const kim = USES.some(u => u[0] === qp.kim) && !cat ? qp.kim : ""; let rang = COLORS.some(c => c[0] === qp.rang) ? qp.rang : "";
     const active = activeList(S), counts = catCounts(S), C = cat && S.catById.get(cat);
     const isHome = () => !q && !cat && !sort && !qp.all && !kim && !rang;
-    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material, RU.tr(p.name), RU.tr(catName(S, p)),
+    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material, (window.LAKO_IZLASH || {})[p.id], RU.tr(catName(S, p)),
       ...(S.varsByProd.get(p.id) || []).map(v => v.name + " " + RU.tr(v.name))].join(" "))]));
     const upd = active.reduce((m, p) => p.updated_at > m ? p.updated_at : m, "");
     if (C) document.title = `${C.name} — LAKO`;

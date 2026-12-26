@@ -190,7 +190,7 @@
       const S = { cats, products, variants, tiers, services, stiers, scats, guest };
       S.settings = Object.fromEntries(settings.map(s => [s.key, s.value]));
       S.catById = new Map(cats.map(c => [c.id, c]));
-      S.prodById = new Map(products.map(p => [p.id, p]));
+      S.prodById = new Map(products.map(p => [p.id, p])); if (window.LAKO_RU) window.LAKO_RU.addNames(products.map(p => p.name));
       S.varsByProd = new Map(); variants.sort((a, b) => a.sort - b.sort || a.id - b.id)
         .forEach(v => { (S.varsByProd.get(v.product_id) || S.varsByProd.set(v.product_id, []).get(v.product_id)).push(v); });
       S.tiersByProd = new Map(); S.tiersByVar = new Map();

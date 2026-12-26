@@ -1,5 +1,5 @@
 /* Ruscha ko'rinish (faqat mijoz tomoni). Sahifa o'zbekcha chiziladi, matnlar shu lug'at bilan almashtiriladi.
-   Yangi matn yoki mahsulot nomi qo'shilsa: aniq matnlar — EX, tavsif gaplari ham EX, nom bo'laklari — NM.
+   Yangi matn qo'shilsa: aniq matnlar va tavsif gaplari — EX, variant bo'laklari — NM. Mahsulot nomi tarjima qilinmaydi.
    Tarjimasi yo'q matn o'zbekcha qoladi. */
 (function () {
   "use strict";
@@ -76,7 +76,7 @@
     "Sotuvchilar uchun ichki katalog": "Внутренний каталог для продавцов", "Login yoki email": "Логин или email", "Login va parolni administrator beradi.": "Логин и пароль выдаёт администратор.", "← Katalogga qaytish": "← Вернуться в каталог",
     "Kirish": "Вход", "Login": "Логин", "Parol": "Пароль",
   };
-  // mahsulot nomi bo'laklari, tartib muhim (uzunlari oldin)
+  // variant va boshqa qisqa matn bo'laklari, tartib muhim (uzunlari oldin); mahsulot nomlariga tegmaydi
   const NM = [
     ["Premium sovg'a to'plami «Ko'k» (6 mahsulot)", "Премиальный подарочный набор «Синий» (6 предметов)"], ["Sovg'a to'plami", "Подарочный набор"], ["Zontikli to'plam", "Набор с зонтом"], ["Bloknot powerbank bilan", "Блокнот с пауэрбанком"], ["Bloknot", "Блокнот"],
     ["Metall sharikli ruchka", "Металлическая шариковая ручка"], ["Plastik sharikli ruchka", "Пластиковая шариковая ручка"], ["Metall gelli ruchka", "Металлическая гелевая ручка"], ["Sovg'a ruchka, yog'och", "Подарочная ручка, дерево"], ["Qalam", "Карандаш"],
@@ -101,16 +101,19 @@
   ];
   const LAT = /[a-z]{2}/i;
   function name(s) { for (const [a, b] of NM) if (s.includes(a)) s = s.split(a).join(b); return s; }
+  // mahsulot nomi bitta: hech qaysi tilda tarjima qilinmaydi (ro'yxatni lib.js beradi)
+  const NAMES = new Map(), addNames = l => l.forEach(n => NAMES.set(ap(n || "").replace(nb, " ").trim(), n));
   function tr(src) {
     const s = ap(src).replace(nb, " ").trim();
-    if (!s || !LAT.test(s)) return src;
+    if (!s || !LAT.test(s) ) return src;
+    if (NAMES.has(s)) return NAMES.get(s);
     if (Object.prototype.hasOwnProperty.call(EX, s)) return EX[s];
     for (const [re, f] of RULES) { const m = s.match(re); if (m) return f(m); }
     const parts = s.split(/(?<=[.!?])\s+/);
     if (parts.length > 1 && parts.every(p => tr(p) !== p)) return parts.map(tr).join(" ");
     const n = name(s); return n === s ? src : n;
   }
-  const R = window.LAKO_RU = { tr, on: false };
+  const R = window.LAKO_RU = { tr, addNames, on: false };
   try { const u = new URLSearchParams(location.search).get("til"); if (u === "ru" || u === "uz") localStorage.setItem("lako_til", u); R.on = localStorage.getItem("lako_til") === "ru"; } catch (e) {}
   R.t = s => R.on ? tr(s) : s;
   R.set = on => { try { localStorage.setItem("lako_til", on ? "ru" : "uz"); } catch (e) {} const u = new URL(location.href); u.searchParams.delete("til"); if (u.href === location.href) location.reload(); else location.href = u.href; };
