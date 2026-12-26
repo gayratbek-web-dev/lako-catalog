@@ -8,9 +8,9 @@
   const ICONS = [
     [/hammasi/, '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],
     [/bloknot|daftar|ezhednev/, '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4M12.5 8h4.5M12.5 11.5h4.5"/>'],
-    [/sovg|gift|podar/, '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3.5 8 4.5 9 8 12 8Zm0 0s1.5-4.5 4-3.5S15 8 12 8Z"/>'],
+    [/sovg|gift|podar|toplam/, '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3.5 8 4.5 9 8 12 8Zm0 0s1.5-4.5 4-3.5S15 8 12 8Z"/>'],
     [/ruchka|qalam/, '<path d="M15.5 3.5a2.1 2.1 0 0 1 3 3L7 18l-4 1 1-4Z"/><path d="m13.5 5.5 3 3"/>'],
-    [/papka|menyu|muqova/, '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'],
+    [/papka|menyu|muqova|kojzam/, '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>'],
     [/mukofot|statuet|kubok/, '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9.5 17h5v4h-5z"/>'],
     [/znachok|medal/, '<circle cx="12" cy="15" r="5"/><path d="M8.5 11.5 6 3h4l2 4 2-4h4l-2.5 8.5M12 13v4"/>'],
     [/beyjik|lenta|badge/, '<rect x="5" y="7" width="14" height="14" rx="2"/><path d="M10 7V3h4v4"/><circle cx="12" cy="12.5" r="2"/><path d="M8.5 18c.6-1.5 1.9-2.2 3.5-2.2s2.9.7 3.5 2.2"/>'],
@@ -36,8 +36,12 @@
 
   /* ---------------- umumiy: karta, qator, kategoriyalar paneli */
   const catName = (S, p) => (S.catById.get(p.category_id) || {}).name || "";
+  const inCat = (S, p, re) => re.test(L.skey(catName(S, p)));
+  // «To'plam va qadoqlar» bo'limida tayyor to'plam ham, bo'sh qadoq ham bor: nomidan ajratamiz
+  const isSet = (S, p) => inCat(S, p, /toplam/) && /nabor|toplam|\bset\b/.test(L.skey(p.name));
+  const isPack = (S, p) => /paket/.test(L.skey(p.name)) || (inCat(S, p, /toplam/) && /korobk|futlyar|^ik-/.test(L.skey(p.name)));
   // eng kam buyurtma: tayyor to'plam va mukofotlar 10 donadan, qolganlari 50 donadan
-  const minQty = (S, p) => /sovg|mukofot|statuet/.test(norm(catName(S, p))) ? 10 : 50;
+  const minQty = (S, p) => isSet(S, p) || inCat(S, p, /mukofot|statuet/) ? 10 : 50;
   const activeList = S => S.active || (S.active = S.products.filter(p => p.status === "active")
     .sort((a, b) => ((S.catById.get(a.category_id) || {}).sort || 0) - ((S.catById.get(b.category_id) || {}).sort || 0)
       || a.sort - b.sort || a.name.localeCompare(b.name)));
@@ -50,9 +54,9 @@
     ["yashil", "Yashil", "#1f5a3a", /yashil|xaki/], ["kok", "Ko'k", "#1f4fa3", /^ko.?k|to.?q ko.?k|havorang/], ["pushti", "Pushti va binafsha", "#c77bb0", /pushti|binafsha/]];
   const colorVar = (S, p, k) => { const c = COLORS.find(q => q[0] === k); return c && (S.varsByProd.get(p.id) || []).find(v => v.color_hex && c[3].test(norm(v.name))); };
   /* kimga sovg'a: mos kategoriyalar bo'yicha */
-  const USES = [["hamkor", "Hamkorlarga", "Tayyor to'plam va soatlar", /sovg|soat/, 422], ["xodim", "Xodimlarga", "Bloknot, ruchka, termos, kiyim", /bloknot|ruchka|termos|tekstil/, 0],
-    ["tadbir", "Tadbir va forumga", "Beyjik, papka, bayroq, sumka", /beyjik|papka|bayroq|sumka|qadoq/, 0], ["mukofot", "Taqdirlashga", "Statuetka, medal, nagrada", /mukofot|znachok/, 131]];
-  const inUse = (S, p, k) => { const u = USES.find(q => q[0] === k); return !!u && u[3].test(norm(catName(S, p))); };
+  const USES = [["hamkor", "Hamkorlarga", "Tayyor to'plam va soatlar", (S, p) => isSet(S, p) || inCat(S, p, /soat/), 422], ["xodim", "Xodimlarga", "Bloknot, ruchka, termos, kiyim", (S, p) => inCat(S, p, /bloknot|ruchka|termos|tekstil/), 0],
+    ["tadbir", "Tadbir va forumga", "Beyjik, papka, bayroq, sumka", (S, p) => inCat(S, p, /beyjik|papka|bayroq|sumka/), 0], ["mukofot", "Taqdirlashga", "Statuetka, medal, nagrada", (S, p) => inCat(S, p, /mukofot|statuet/) || /medal/.test(L.skey(p.name)), 131]];
+  const inUse = (S, p, k) => { const u = USES.find(q => q[0] === k); return !!u && u[3](S, p); };
   const inReq = pid => L.req.get().some(i => i.p === pid);
   const addBtn = (pid, on = inReq(pid)) => `<button type="button" class="addreq ${on ? "done" : ""}" data-req="${pid}" aria-pressed="${on}" aria-label="${on ? "So'rovdan olib tashlash" : "So'rovga qo'shish"}">${L.icon(on ? "check" : "plus")}</button>`;
   function card(S, p, rang) {
@@ -91,13 +95,12 @@
       }
     };
   }
-  const shelf = (S, title, items, href) => !items.length ? "" : `<section class="shelf"><div class="sh-h"><h2>${title}</h2>${href ? `<a href="${href}">Hammasi →</a>` : ""}</div>
+  const shelf = (S, title, items, href) => !items.length ? "" : `<section class="shelf"><div class="sh-h"><h2>${title}</h2>${href ? `<a href="${href}">Ko'proq →</a>` : ""}</div>
     <div class="sh-row">${items.map(p => card(S, p)).join("")}</div></section>`;
   // kompyuterda yon paneldagi kategoriyalar
-  function sideCats(S, cat, all) {
+  function sideCats(S, cat) {
     const n = catCounts(S);
-    $("sidecats").innerHTML = `<b class="sc-t">Kategoriyalar</b>
-      <a class="scat ${all ? "on" : ""}" href="${L.link("/", { all: 1 })}">${L.catIcon("Hammasi")}<span class="nm">Hammasi</span><span class="n">${activeList(S).length}</span></a>` +
+    $("sidecats").innerHTML = `<b class="sc-t">Kategoriyalar</b>` +
       S.cats.filter(c => n.get(c.id)).map(c => `<a class="scat ${cat === c.id ? "on" : ""}" href="${L.link("/", { cat: c.id })}">${L.catIcon(c.name)}<span class="nm">${esc(c.name)}</span><span class="n">${n.get(c.id)}</span></a>`).join("");
   }
   function similar(S, P) {
@@ -234,21 +237,21 @@
   /* ---------------- kategoriyalar sahifasi */
   const tile = (S, c, n) => { const p = activeList(S).find(q => q.category_id === c.id && q.image); return `<a class="tile" href="${L.link("/", { cat: c.id })}">
     <span class="ti">${p ? L.thumbImg(p.image) : L.catIcon(c.name)}</span><span class="tn">${esc(c.name)}</span><span class="tc">${n} ta</span></a>`; };
-  const useCards = S => `<div class="uses">${USES.map(([k, t, d, re, id]) => { const l = activeList(S), p = l.find(q => q.id === id && q.image) || l.find(q => q.image && re.test(norm(catName(S, q))));
+  const useCards = S => `<div class="uses">${USES.map(([k, t, d, re, id]) => { const l = activeList(S), p = l.find(q => q.id === id && q.image) || l.find(q => q.image && re(S, q));
     return p ? `<a class="use" href="${L.link("/", { kim: k })}">${L.thumbImg(p.image)}<span><b>${t}</b>${d}</span></a>` : ""; }).join("")}</div>`;
   L.route("/katalog", async app => {
     const S = await L.store({ quick: true }), n = catCounts(S);
     if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
     document.title = "Kategoriyalar — LAKO"; sideCats(S);
     app.innerHTML = `<form class="searchbar stick" id="kf" role="search"><input type="search" name="q" placeholder="Qidirish: nomi, artikul, rang…" aria-label="Qidirish" autocomplete="off" enterkeyhint="search"></form>
-      <h1>Katalog</h1><div class="tiles full"><a class="tile all" href="${L.link("/", { all: 1 })}"><span class="ti">${L.catIcon("Hammasi")}</span><span class="tn">Hammasi</span><span class="tc">${activeList(S).length} ta</span></a>
-      ${S.cats.filter(c => n.get(c.id)).map(c => tile(S, c, n.get(c.id))).join("")}</div>
+      <h1>Katalog</h1><div class="tiles full">${S.cats.filter(c => n.get(c.id)).map(c => tile(S, c, n.get(c.id))).join("")}</div>
       <section class="shelf"><div class="sh-h"><h2>Kimga sovg'a?</h2></div>${useCards(S)}</section>`;
     $("kf").onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) L.go(L.link("/", { q }).slice(1)); };
   });
 
   /* ---------------- to'plam yig'ish: bloknot + ruchka + termos + qo'shimcha + qadoq, bitta so'rov */
-  const SLOTS = [["Bloknot", /bloknot/], ["Ruchka", /ruchka/], ["Termos yoki krujka", /termos/], ["Qo'shimcha", /fleshka|brelok|vizitnitsa|soat/], ["Qadoq", /qadoq/]];
+  const SLOTS = [["Bloknot", (S, p) => inCat(S, p, /bloknot/) && /bloknot/.test(L.skey(p.name))], ["Ruchka", (S, p) => inCat(S, p, /ruchka/)], ["Termos yoki krujka", (S, p) => inCat(S, p, /termos/)],
+    ["Qo'shimcha", (S, p) => inCat(S, p, /fleshka|soat/) || /brelok|vizitnits|card holder/.test(L.skey(p.name))], ["Qadoq", isPack]];
   const DRAFT = "lako_toplam_v1";
   L.route("/toplam", async app => {
     if (L.me) { L.go("/"); return; }
@@ -261,7 +264,7 @@
     const V = i => pick[i] && (S.varsByProd.get(pick[i][0]) || []).find(v => v.id === pick[i][1]);
     app.innerHTML = `<h1 style="margin-bottom:4px">To'plamingizni yig'ing</h1><p class="muted" style="margin-top:0">Har qatordan yoqqanini tanlang. Keraksiz qatorni o'tkazib yuborishingiz mumkin.</p>
       <div class="kit" id="kit"></div>
-      ${SLOTS.map(([t, re], i) => { const l = act.filter(p => re.test(norm(catName(S, p)))); return `<section class="shelf slot" data-s="${i}"><div class="sh-h"><h2>${i + 1}. ${t}</h2></div>
+      ${SLOTS.map(([t, re], i) => { const l = act.filter(p => re(S, p)); return `<section class="shelf slot" data-s="${i}"><div class="sh-h"><h2>${i + 1}. ${t}</h2></div>
         <div class="sh-row">${l.map(p => `<button type="button" class="pick" data-p="${p.id}" aria-pressed="false">${L.thumbImg(p.image)}<span>${esc(p.name)}</span></button>`).join("")}</div><div class="slv"></div></section>`; }).join("")}
       <div class="mbar g kitbar"><div class="stp"><button type="button" data-q="-1" aria-label="Kamaytirish">−</button><input id="kq" type="number" inputmode="numeric" min="1" value="${Math.max(1, +st.qty || 50)}" aria-label="Nechta to'plam"><button type="button" data-q="1" aria-label="Ko'paytirish">+</button></div>
         <button type="button" class="btn" id="kAdd">So'rovga qo'shish</button></div>`;
@@ -380,16 +383,17 @@
   L.route("/", async app => {
     const S = await L.store({ quick: true }), guest = !!S.guest, qp = L.query();
     if (!app.isConnected) return; // yuklanguncha boshqa sahifaga o'tilgan
+    if (qp.all) { L.go("/katalog"); return; } // eski «Hammasi» havolalari
     const cat = qp.cat && S.catById.has(+qp.cat) ? +qp.cat : null;
-    let q = qp.q || "", sort = qp.sort || ""; if (guest && sort !== "nom") sort = "";
-    const kim = USES.some(u => u[0] === qp.kim) && !cat ? qp.kim : ""; let rang = COLORS.some(c => c[0] === qp.rang) ? qp.rang : "";
+    let q = qp.q || "", sort = qp.sort || ""; if (guest) sort = "";
+    const kim = USES.some(u => u[0] === qp.kim) && !cat ? qp.kim : ""; let rang = !guest && COLORS.some(c => c[0] === qp.rang) ? qp.rang : "";
     const active = activeList(S), counts = catCounts(S), C = cat && S.catById.get(cat);
-    const isHome = () => !q && !cat && !sort && !qp.all && !kim && !rang;
-    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, catName(S, p), p.material, (window.LAKO_IZLASH || {})[p.id], RU.tr(catName(S, p)),
+    const isHome = () => !q && !cat && !kim;
+    if (!S.hay) S.hay = new Map(active.map(p => [p.id, L.skey([p.name, p.artikul, p.ms_code, p.original_name, p.material, (window.LAKO_IZLASH || {})[p.id] || catName(S, p) + " " + RU.tr(catName(S, p)),
       ...(S.varsByProd.get(p.id) || []).map(v => v.name + " " + RU.tr(v.name))].join(" "))]));
     const upd = active.reduce((m, p) => p.updated_at > m ? p.updated_at : m, "");
     if (C) document.title = `${C.name} — LAKO`;
-    sideCats(S, cat, !!qp.all && !cat);
+    sideCats(S, cat);
 
     const catLink = c => L.link("/", { cat: c.id });
     const cats = S.cats.filter(c => counts.get(c.id));
@@ -397,26 +401,24 @@
       <form class="searchbar ${isHome() ? "home" : ""}" id="sf">
         <button type="button" class="burger" id="catbtn" aria-label="Kategoriyalar" aria-controls="catdrawer" aria-expanded="false"><span></span><span></span><span></span></button>
         <input type="search" name="q" value="${esc(q)}" placeholder="Qidirish: nomi, artikul, rang…" aria-label="Qidirish" autocomplete="off">
-        <select name="sort" aria-label="Saralash">
-          <option value="">Tartib</option>
-          ${guest ? "" : `<option value="arzon" ${sort === "arzon" ? "selected" : ""}>Arzonroq</option>
-          <option value="qimmat" ${sort === "qimmat" ? "selected" : ""}>Qimmatroq</option>`}
+        ${guest ? "" : `<select name="sort" aria-label="Saralash">
+          <option value="">Avval qimmati</option>
+          <option value="arzon" ${sort === "arzon" ? "selected" : ""}>Avval arzoni</option>
           <option value="nom" ${sort === "nom" ? "selected" : ""}>Nomi bo'yicha</option>
-        </select>
+        </select>`}
       </form>
-      <nav class="chips" id="chips" aria-label="Kategoriyalar"><a class="chip ${qp.all && !cat ? "on" : ""}" href="${L.link("/", { all: 1 })}">Hammasi</a>${cats.map(c => `<a class="chip ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${esc(c.name)}</a>`).join("")}</nav></div>
+      <nav class="chips" id="chips" aria-label="Kategoriyalar">${cats.map(c => `<a class="chip ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${esc(c.name)}</a>`).join("")}</nav></div>
       <div class="drawer" id="catdrawer" aria-hidden="true">
         <div class="dr-bg" data-close></div>
         <nav class="dr-panel" aria-label="Kategoriyalar">
           <div class="dr-head"><b>Kategoriyalar</b><button type="button" class="dr-x" data-close aria-label="Yopish">✕</button></div>
-          <a class="scat ${qp.all && !cat ? "on" : ""}" href="${L.link("/", { all: 1 })}">${L.catIcon("Hammasi")}<span class="nm">Hammasi</span><span class="n">${active.length}</span></a>
           ${cats.map(c => `<a class="scat ${cat === c.id ? "on" : ""}" href="${catLink(c)}">${L.catIcon(c.name)}<span class="nm">${esc(c.name)}</span><span class="n">${counts.get(c.id)}</span></a>`).join("")}
         </nav>
       </div>
       <div id="body"></div>`;
 
     function home() {
-      const sets = active.filter(p => /sovg/.test(norm(catName(S, p))));
+      const sets = active.filter(p => isSet(S, p));
       const setCat = sets[0] && sets[0].category_id;
       const fresh = [...active].filter(p => p.image).sort((a, b) => b.id - a.id).slice(0, 10);
       const seen = L.seen.get().map(id => S.prodById.get(id)).filter(p => p && p.status === "active").slice(0, 10);
@@ -425,8 +427,8 @@
       return `${guest ? `<section class="hero">${heroP ? `<div class="h-img"><img src="${L.img(heroP.image)}" alt="" fetchpriority="high" style="background-image:url('${L.thumb(heroP.image)}')"></div>` : ""}
           <div class="h-tx"><h1>Logotipingiz bilan biznes sovg'alar</h1>
           <p>Mahsulotni tanlang, so'rov yuboring. Narx va bepul maketni menejerimiz yuboradi.</p>
-          <div class="row"><a class="btn gold" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a>${heroP ? `<a class="btn ghost" href="${L.link("/", { cat: heroP.category_id })}">Tayyor to'plamlar</a>` : ""}</div></div></section>` : ""}
-        <div class="sh-h"><h2>Kategoriyalar</h2><a href="#/katalog">Hammasi →</a></div>
+          <div class="row"><a class="btn gold" href="#/katalog">Katalogni ochish</a>${heroP ? `<a class="btn ghost" href="${L.link("/", { cat: heroP.category_id })}">Tayyor to'plamlar</a>` : ""}</div></div></section>` : ""}
+        <div class="sh-h"><h2>Kategoriyalar</h2><a href="#/katalog">Ko'proq →</a></div>
         <div class="tiles mini">${cats.map(c => tile(S, c, counts.get(c.id))).join("")}</div>
         ${shelf(S, "Yaqinda ko'rganlaringiz", seen, "")}
         ${guest ? `<nav class="feats" aria-label="Foydali bo'limlar"><a href="#/toplam">${L.catIcon("Sovg'a")}<span><b>To'plam yig'ish</b>Bloknot, ruchka, termosni o'zingiz tanlang</span></a><a href="#/usullar">${L.icon("logo")}<span><b>Logotip usullari</b>Tisneniye, gravirovka, UV va DTF</span></a></nav>` : ""}
@@ -434,27 +436,26 @@
         ${shelf(S, "Tayyor to'plamlar", sets.filter(p => p.image).slice(0, 10), setCat ? L.link("/", { cat: setCat }) : "")}
         ${guest ? `<section class="steps"><h2>Buyurtma 4 qadamda</h2><ol><li><b>Tanlaysiz</b>Mahsulotlarni so'rovga yig'ib, logotipingiz bilan yuborasiz.</li><li><b>Maketni ko'rasiz</b>Logotipingiz mahsulotda qanday turishini bepul ko'rsatamiz.</li>
           <li><b>Tayyorlaymiz</b>O'rtacha 2–3 kun.</li><li><b>Yetkazamiz</b>Tayyor buyurtma ofisingizga boradi.</li></ol></section>` : ""}
-        ${guest ? `<section class="shelf"><div class="sh-h"><h2>Ishlarimizdan</h2><a href="#/ishlar">Hammasi →</a></div><div class="sh-row wr">${WORKS.slice(0, 6).map(workImg).join("")}</div></section>` : ""}
+        ${guest ? `<section class="shelf"><div class="sh-h"><h2>Ishlarimizdan</h2><a href="#/ishlar">Ko'proq →</a></div><div class="sh-row wr">${WORKS.slice(0, 6).map(workImg).join("")}</div></section>` : ""}
         ${shelf(S, "Mukofot va statuetkalar", awards, awards[0] ? L.link("/", { cat: awards[0].category_id }) : "")}
         ${shelf(S, "Yangi mahsulotlar", fresh, "")}
         ${guest ? `<section class="hero end"><div class="h-tx"><h2>Nima tanlashni bilmayapsizmi?</h2><p>Kimga, nechta va qachongacha kerakligini yozing, mos variantlarni yuboramiz.</p><a class="btn gold" href="#/aloqa">Menejerga yozish</a></div></section>`
-          : `<p><a class="btn" href="${L.link("/", { all: 1 })}">Barcha ${active.length} mahsulot</a></p>`}`;
+          : ""}`;
     }
     let run = 0;
     function draw() {
       const body = $("body"), my = ++run;
       if (isHome()) { body.innerHTML = home(); return; }
-      const hit = L.matcher(q);
+      const hit = L.matcher(q, S.hayAll || (S.hayAll = [...S.hay.values()]));
       const base = active.filter(p => (!cat || p.category_id === cat) && (!kim || inUse(S, p, kim)) && hit(S.hay.get(p.id)));
       const cols = COLORS.filter(c => c[0] === rang || base.some(p => colorVar(S, p, c[0]))), items = rang ? base.filter(p => colorVar(S, p, rang)) : base;
-      const lo = p => S.priceRange(p.id)[0] ?? 1e12, hi = p => S.priceRange(p.id)[1] || 0;
+      const lo = p => S.priceRange(p.id)[0] ?? 1e12;
       if (sort === "arzon") items.sort((a, b) => lo(a) - lo(b));
-      else if (sort === "qimmat") items.sort((a, b) => hi(b) - hi(a));
       else if (sort === "nom") items.sort((a, b) => a.name.localeCompare(b.name));
       body.innerHTML = `${C || kim ? `<h1 style="margin-bottom:4px">${C ? esc(C.name) : USES.find(u => u[0] === kim)[1]}</h1>` : ""}
         <p class="muted small" style="margin:0 0 10px" role="status">${items.length} ta mahsulot${!guest && upd ? " · narxlar yangilangan: " + L.day(upd) : ""}</p>
-        ${cols.length > 1 || rang ? `<div class="cols" role="group" aria-label="Rang bo'yicha">${cols.map(c => `<button type="button" class="col ${c[0] === rang ? "on" : ""}" data-rang="${c[0]}" aria-pressed="${c[0] === rang}"><span class="dot" style="background:${c[2]}"></span>${c[1]}</button>`).join("")}</div>` : ""}
-        ${!items.length ? `<div class="card" style="text-align:center"><p>Hech narsa topilmadi.</p>${cat && q ? `<a class="btn" href="${L.link("/", { q })}">Butun katalogdan qidirish</a>` : `<a class="btn" href="${L.link("/", { all: 1 })}">Barcha mahsulotlar</a>`}</div>` : ""}
+        ${!guest && (cols.length > 1 || rang) ? `<div class="cols" role="group" aria-label="Rang bo'yicha">${cols.map(c => `<button type="button" class="col ${c[0] === rang ? "on" : ""}" data-rang="${c[0]}" aria-pressed="${c[0] === rang}"><span class="dot" style="background:${c[2]}"></span>${c[1]}</button>`).join("")}</div>` : ""}
+        ${!items.length ? `<div class="card" style="text-align:center"><p>Hech narsa topilmadi.</p>${cat && q ? `<a class="btn" href="${L.link("/", { q })}">Butun katalogdan qidirish</a>` : `<a class="btn" href="#/katalog">Kategoriyalar</a>`}</div>` : ""}
         <div class="grid" id="grid"></div>`;
       // ko'p kartani bosqichma-bosqich chizamiz; orqaga qaytganda birdan, joyi to'g'ri chiqishi uchun
       const grid = $("grid"), step = L.restoring ? 1e9 : 60; let i = 0;
@@ -469,7 +470,7 @@
         const row = body.querySelector(".cols"); if (row) row.scrollLeft = x;
       });
     }
-    const save = () => history.replaceState(history.state, "", L.link("/", { cat: cat || "", kim, q, sort, rang, all: qp.all || (rang && !cat && !kim && !q ? 1 : "") }));
+    const save = () => history.replaceState(history.state, "", L.link("/", { cat: cat || "", kim, q, sort, rang }));
     draw(); bindCards(S, $("body"));
     const on = $("chips").querySelector(".on"); if (on && cat) $("chips").scrollLeft = on.offsetLeft - 60;
 
@@ -487,14 +488,14 @@
     // qidiruv: faqat ro'yxat yangilanadi, sahifa qayta chizilmaydi
     const f = $("sf");
     const apply = () => {
-      const nq = f.q.value.trim(); if (nq === q && f.sort.value === sort) return;
-      q = nq; sort = f.sort.value;
+      const nq = f.q.value.trim(); const ns = f.sort ? f.sort.value : ""; if (nq === q && ns === sort) return;
+      q = nq; sort = ns;
       save(); L.navActive("/"); f.classList.toggle("home", isHome());
       draw(); window.scrollTo(0, 0);
     };
     let h;
     f.onsubmit = e => { e.preventDefault(); clearTimeout(h); apply(); f.q.blur(); };
-    f.sort.onchange = apply;
+    if (f.sort) f.sort.onchange = apply;
     f.q.oninput = () => { clearTimeout(h); h = setTimeout(() => { if (f.isConnected) apply(); }, 120); };
   });
 

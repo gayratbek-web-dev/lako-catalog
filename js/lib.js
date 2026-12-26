@@ -27,12 +27,41 @@
   const SYN = [["ruchka", "qalam"], ["bayroq", "flag"], ["mukofot", "nagrada", "statuetka", "kubok"], ["toplam", "nabor", "set", "komplekt"],
     ["qadoq", "quti", "korobka", "paket"], ["krujka", "chashka", "stakan"], ["tekstil", "kiyim", "futbolka"], ["bloknot", "daftar", "ejednevnik"],
     ["znachok", "nishon", "medal"], ["soat", "chasi"], ["sumka", "shopper"]];
-  L.matcher = q => {
-    const words = L.skey(q).split(/\s+/).filter(Boolean).map(w => {
-      const g = w.length >= 3 && SYN.find(g => g.some(t => t === w || (w.length >= 4 && (t.startsWith(w) || w.startsWith(t) && t.length >= 4))));
-      return g ? [w, ...g] : [w];
+  /* klaviatura alifbosi almashtirilmagan: "hexrf" = "ручка", "кгсрлф" = "ruchka" */
+  const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+  const flip = (s, a, b) => s.toLowerCase().replace(/./g, c => { const i = a.indexOf(c); return i < 0 ? c : b[i]; });
+  /* turlicha yozilishlar bitta shaklga keladi: "blaknot" = "bloknot", "kruzhka" = "krujka", "chorniy" = "chyornyy" */
+  L.fold = s => s.replace(/shch|sch/g, "sh").replace(/zh/g, "j").replace(/kh/g, "h").replace(/ts|c(?!h)/g, "s").replace(/ph/g, "f").replace(/w/g, "v")
+    .replace(/y([aeou])/g, (m, v) => v === "o" ? "e" : v).replace(/[yi]+/g, "i").replace(/o/g, "a").replace(/([a-z])\1+/g, "$1");
+  // bitta (uzun so'zda ikkita) harf xatosi bilan so'z boshiga mos keladimi
+  const near = (w, t, max) => {
+    let prev = Array.from({ length: t.length + 1 }, (_, i) => i), old = prev;
+    for (let i = 1; i <= w.length; i++) {
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= t.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (w[i - 1] === t[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && w[i - 1] === t[j - 2] && w[i - 2] === t[j - 1]) cur[j] = Math.min(cur[j], old[j - 2] + 1); // qo'shni harflar almashgan
+        if (cur[j] < best) best = cur[j]; }
+      if (best > max) return false;
+      old = prev; prev = cur;
+    }
+    return Math.min(...prev.slice(Math.max(1, w.length - max))) <= max;
+  };
+  const withSyn = w => { const g = w.length >= 3 && SYN.find(g => g.some(t => t === w || (w.length >= 4 && (t.startsWith(w) || w.startsWith(t) && t.length >= 4)))); return g ? [w, ...g] : [w]; };
+  const folded = new Map(), foldHay = h => { let f = folded.get(h); if (f === undefined) folded.set(h, f = L.fold(h)); return f; };
+  /* har so'z uchun birinchi natija bergan usul olinadi: aniq -> alifbosi almashgan -> yozilishi o'xshash -> harf xatosi */
+  L.matcher = (q, all) => {
+    const words = String(q || "").trim().split(/\s+/).filter(Boolean).flatMap(raw => {
+      const w = L.skey(raw); if (!w) return [];
+      const exact = alts => hay => alts.some(a => a === "set" ? /(^|\s)set/.test(hay) : hay.includes(a));
+      const keys = [...new Set([w, L.skey(flip(raw, EN, RU)), L.skey(flip(raw, RU, EN)), w.replace(/w/g, "sh")])].filter(k => k.length >= (k === w ? 1 : 3));
+      const ways = keys.map(k => exact(withSyn(k)));
+      if (/[a-z]{3}/.test(w)) {
+        keys.forEach(k => { const f = L.fold(k); if (f.length >= 3) ways.push(hay => foldHay(hay).includes(f)); });
+        keys.forEach(k => { const f = L.fold(k), max = f.length >= 8 ? 2 : 1; if (f.length >= 5 && !/\d/.test(f)) ways.push(hay => foldHay(hay).split(/[^a-z]+/).some(t => t.length >= 4 && near(f, t, max))); });
+      }
+      return [(all && ways.find(h => all.some(h))) || ways[0]];
     });
-    return hay => words.every(alts => alts.some(a => a === "set" ? /(^|\s)set/.test(hay) : hay.includes(a)));
+    return hay => words.every(h => h(hay));
   };
 
   L.$ = id => document.getElementById(id);

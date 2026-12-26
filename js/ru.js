@@ -12,6 +12,8 @@
     "Qidirish: nomi, artikul, rang…": "Поиск: название, артикул, цвет…", "Qidirish": "Поиск", "Saralash": "Сортировка", "Tartib": "Порядок", "Nomi bo'yicha": "По названию", "Rang bo'yicha": "По цвету",
     "Hech narsa topilmadi.": "Ничего не найдено.", "Butun katalogdan qidirish": "Искать во всём каталоге", "Barcha mahsulotlar": "Все товары", "Mahsulot topilmadi.": "Товар не найден.", "Rasm yo'q": "Нет фото",
     // kategoriyalar
+    "Statuetka va mukofotlar": "Статуэтки и награды", "To'plam va qadoqlar": "Наборы и упаковка", "Krujka va termoslar": "Кружки и термосы", "Papka va kojzam": "Папки и кожзам", "Lenta va beyjiklar": "Ленты и бейджи", "Sumka va zontlar": "Сумки и зонты",
+    "Katalogni ochish": "Открыть каталог", "Ko'proq →": "Ещё →",
     "Bloknotlar": "Блокноты", "Sovg'a to'plamlari": "Подарочные наборы", "Ruchkalar": "Ручки", "Papka va menyu muqovalari": "Папки и обложки для меню", "Mukofot va statuetkalar": "Награды и статуэтки",
     "Znachok va medallar": "Значки и медали", "Beyjik va lentalar": "Бейджи и ленты", "Bayroqlar": "Флаги", "Termos va krujkalar": "Термосы и кружки", "Fleshka va powerbank": "Флешки и пауэрбанки", "Soatlar": "Часы",
     "Breloklar": "Брелоки", "Vizitnitsalar": "Визитницы", "Taklifnomalar": "Приглашения", "Tekstil": "Текстиль", "Sumkalar": "Сумки", "Qadoq va paketlar": "Упаковка и пакеты", "Dekorativ likopchalar": "Декоративные тарелки",
