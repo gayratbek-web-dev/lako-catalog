@@ -222,6 +222,10 @@
       S.prodById = new Map(products.map(p => [p.id, p])); if (window.LAKO_RU) window.LAKO_RU.addNames(products.map(p => p.name));
       S.varsByProd = new Map(); variants.sort((a, b) => a.sort - b.sort || a.id - b.id)
         .forEach(v => { (S.varsByProd.get(v.product_id) || S.varsByProd.set(v.product_id, []).get(v.product_id)).push(v); });
+      // mahsulot turi alohida kartaga ajratilgan bo'lsa, qurilmada saqlangan savat va so'rov ham yangi kartaga o'tadi
+      S.ownerOf = new Map(variants.map(v => [v.id, v.product_id]));
+      const move = (box, pk, vk) => { let n = 0; const l = box.get(); l.forEach(i => { const o = S.ownerOf.get(i[vk]); if (o && i[pk] && o !== i[pk]) { i[pk] = o; n++; } }); if (n) box.set(l); };
+      move(L.cart, "product_id", "variant_id"); move(L.req, "p", "v");
       S.tiersByProd = new Map(); S.tiersByVar = new Map();
       tiers.sort((a, b) => a.min_qty - b.min_qty).forEach(t => {
         const m = t.variant_id ? S.tiersByVar : S.tiersByProd, k = t.variant_id || t.product_id;

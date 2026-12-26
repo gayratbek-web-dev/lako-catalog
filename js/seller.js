@@ -505,6 +505,7 @@
     if (!app.isConnected) return;
     const P = S.full(+id);
     sideCats(S, P && P.category_id);
+    const own = S.ownerOf.get(+L.query().v); if (own && P && own !== P.id) { L.go(L.link("/p/" + own, { v: L.query().v }).slice(1)); return; } // tur alohida mahsulot bo'lgan: eski havola
     if (S.guest) { guestProduct(app, S, P); return; }
     if (!P || (P.status !== "active" && L.me.role !== "admin")) { app.innerHTML = `<div class="card"><p>Mahsulot topilmadi.</p><a class="btn" href="#/">Katalog</a></div>`; return; }
     const isAdmin = L.me.role === "admin";
